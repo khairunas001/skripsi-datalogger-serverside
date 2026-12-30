@@ -16,6 +16,10 @@ module.exports = (sequelize, DataTypes) => {
   logger_pv_sv.init({
     tanggal: DataTypes.DATEONLY,
     waktu: DataTypes.TIME,
+    recorded_at: {
+      type: DataTypes.DATE,
+      allowNull: false
+    },
     suhu: DataTypes.FLOAT,
     sv: DataTypes.FLOAT
   }, {

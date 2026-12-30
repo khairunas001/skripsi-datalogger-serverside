@@ -30,6 +30,11 @@ Proyek ini adalah **server side** untuk data logger yang berfungsi menerima data
     npm install
     ```
 
+4. Jalankan migrasi database sebelum menjalankan aplikasi:
+    ```bash
+    npx sequelize db:migrate
+    ```
+
 ## Konfigurasi
 Atur konfigurasi database di `config/config.json` sesuai dengan environment yang digunakan (development, test, atau production).
 
@@ -78,21 +83,51 @@ npm run dev
 
 Aplikasi ini akan berjalan pada port yang diatur di file konfigurasi atau pada default port `3000`.
 
+## Penanganan Waktu (UTC)
+
+- Timestamp kanonik disimpan di kolom `recorded_at` (PostgreSQL `TIMESTAMPTZ`) dalam UTC.
+- Kolom lama `tanggal` dan `waktu` tetap diisi dari `recorded_at` dalam UTC agar endpoint lama tetap kompatibel.
+- Migrasi `20261230100000-add-recorded-at-to-logger-pv-svs.js` menambahkan kolom `recorded_at` dan mengonversi data lama yang tersimpan dalam WIB (`Asia/Jakarta`, UTC+7) ke UTC.
+- Frontend menampilkan waktu sesuai time zone pilihan pengguna dan mengirim rentang filter dalam ISO 8601 UTC.
+
 ## Endpoint API
 
-1. **POST /loggers**  
-   Menerima data suhu dari Arduino dan menyimpannya ke database.  
+Semua waktu pada API menggunakan UTC.
+
+1. **POST /loggers**
+   Menyimpan data suhu. Field wajib: `suhu`, `sv`, dan `recorded_at` (ISO 8601 dengan timezone, misalnya `2026-12-30T07:10:00Z` atau `2026-12-30T14:10:00+07:00`). Format lama `tanggal` + `waktu` masih diterima dan ditafsirkan sebagai UTC.
    Contoh request:
    ```bash
-   curl -X POST http://localhost:3000/loggers    -H "Content-Type: application/json"    -d '{"temperature": 25.5, "timestamp": "2024-09-13T12:34:56Z"}'
+   curl -X POST http://localhost:3000/loggers \
+     -H "Content-Type: application/json" \
+     -d '{"recorded_at":"2026-12-30T07:10:00Z","suhu":29.5,"sv":30}'
    ```
 
-2. **GET /loggers**  
-   Mengambil semua data suhu yang telah tersimpan di database.  
+2. **GET /loggers**
+   Mengambil 30 data terbaru berdasarkan `recorded_at`.
    Contoh request:
    ```bash
    curl http://localhost:3000/loggers
    ```
+
+3. **GET /loggers/currentvalue**
+   Mengambil satu data terbaru untuk Process Value dan Set Value.
+
+4. **GET /loggers/logs-by-date?tanggal=YYYY-MM-DD**
+   Mengambil data pada tanggal UTC tertentu.
+
+5. **GET /loggers/logs-by-time?waktu=HH:MM:SS**
+   Mengambil data pada jam UTC tertentu.
+
+6. **GET /loggers/logs-by-date-and-time-range**
+   Mengambil data dalam rentang waktu inklusif, diurutkan dari yang paling lama. Gunakan `start` dan `end` dalam ISO 8601 dengan timezone. Fallback lama `tanggal`, `waktu_awal`, dan `waktu_akhir` ditafsirkan sebagai UTC.
+   Contoh request:
+   ```bash
+   curl "http://localhost:3000/loggers/logs-by-date-and-time-range?start=2026-12-30T07:10:00Z&end=2026-12-30T07:20:00Z"
+   ```
+
+7. **DELETE /loggers/:id**
+   Menghapus data berdasarkan ID.
 
 ## Struktur Proyek
 
